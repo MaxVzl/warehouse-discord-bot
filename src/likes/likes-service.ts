@@ -104,7 +104,8 @@ export function createLikesService(deps: {
         const slug = events.findSlugByMessageId(messageId);
         const ev = slug ? events.getPosted(slug) : null;
         if (!ev || ev.likesClosed) return;
-        likes.toggle(ev.slug, userId, displayName);
+        const { liked } = likes.toggle(ev.slug, userId, displayName);
+        logger.info({ slug: ev.slug, user: displayName, liked }, liked ? 'like' : 'like retiré');
         await refresh(ev.slug);
       }),
 
