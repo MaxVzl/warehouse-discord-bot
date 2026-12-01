@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
 
-const base = { DISCORD_TOKEN: 't', EVENTS_CHANNEL_ID: '111' };
+const base = { DISCORD_TOKEN: 't', EVENTS_CHANNEL_ID: '111', LIKED_CHANNEL_ID: '333' };
 
 describe('loadConfig', () => {
   it('applique les défauts', () => {
@@ -9,6 +9,7 @@ describe('loadConfig', () => {
       discordToken: 't',
       eventsChannelId: '111',
       alertChannelId: '111',
+      likedChannelId: '333',
       checkCron: '0 */6 * * *',
       excludedTypes: [],
       postExistingOnFirstRun: false,
@@ -35,7 +36,11 @@ describe('loadConfig', () => {
   });
 
   it('rejette un token manquant', () => {
-    expect(() => loadConfig({ EVENTS_CHANNEL_ID: '1' }, [])).toThrow(/DISCORD_TOKEN/);
+    expect(() => loadConfig({ EVENTS_CHANNEL_ID: '1', LIKED_CHANNEL_ID: '3' }, [])).toThrow(/DISCORD_TOKEN/);
+  });
+
+  it('rejette LIKED_CHANNEL_ID manquant', () => {
+    expect(() => loadConfig({ DISCORD_TOKEN: 't', EVENTS_CHANNEL_ID: '1' }, [])).toThrow(/LIKED_CHANNEL_ID/);
   });
 
   it('rejette un cron invalide', () => {

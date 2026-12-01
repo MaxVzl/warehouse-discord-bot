@@ -21,6 +21,16 @@ const MIGRATIONS = [
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
   )`,
+  `ALTER TABLE events ADD COLUMN ends_at TEXT;
+   ALTER TABLE events ADD COLUMN liked_message_id TEXT;
+   ALTER TABLE events ADD COLUMN likes_closed INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE likes (
+     slug         TEXT NOT NULL REFERENCES events(slug),
+     user_id      TEXT NOT NULL,
+     display_name TEXT NOT NULL,
+     liked_at     TEXT NOT NULL,
+     PRIMARY KEY (slug, user_id)
+   );`,
 ];
 
 export function openDb(path: string): Db {
