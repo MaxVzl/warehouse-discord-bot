@@ -5,6 +5,7 @@ const envSchema = z.object({
   DISCORD_TOKEN: z.string().min(1),
   EVENTS_CHANNEL_ID: z.string().min(1),
   ALERT_CHANNEL_ID: z.string().min(1).optional(),
+  LIKED_CHANNEL_ID: z.string().min(1),
   CHECK_CRON: z
     .string()
     .default('0 */6 * * *')
@@ -19,6 +20,7 @@ export type Config = {
   discordToken: string;
   eventsChannelId: string;
   alertChannelId: string;
+  likedChannelId: string;
   checkCron: string;
   excludedTypes: string[];
   postExistingOnFirstRun: boolean;
@@ -37,6 +39,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, argv: string[]): Config {
     discordToken: e.DISCORD_TOKEN,
     eventsChannelId: e.EVENTS_CHANNEL_ID,
     alertChannelId: e.ALERT_CHANNEL_ID ?? e.EVENTS_CHANNEL_ID,
+    likedChannelId: e.LIKED_CHANNEL_ID,
     checkCron: e.CHECK_CRON,
     excludedTypes: e.EXCLUDED_TYPES.split(',')
       .map((type) => type.trim())

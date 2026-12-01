@@ -13,12 +13,19 @@ Spec : [`docs/specs/2026-12-01-bot-discord-warehouse-design.md`](docs/specs/2026
 - Une page event qui reste illisible 3 cycles de suite est abandonnée, avec un message dans le channel d'alerte.
 - Après **2 cycles en échec consécutifs** (site injoignable, 0 event, parsing cassé, aucun post Discord accepté), une alerte part dans `ALERT_CHANNEL_ID`. Un message « ✅ scraping OK » suit au retour à la normale.
 
+## Likes
+
+Chaque post de #warehouse a un bouton **❤️ N**. Un clic like l'event, un second clic retire le like. Les pseudos de ceux qui ont liké s'affichent au-dessus de la carte.
+
+Le salon **#warehouse-likés** reprend la même carte pour chaque event liké par au moins une personne, triée par date (la plus proche en haut). Le bouton y fonctionne aussi. Une carte disparaît quand plus personne ne like l'event, ou une fois l'event passé (le bouton de #warehouse est alors désactivé).
+
 ## Setup Discord (une fois)
 
 1. <https://discord.com/developers/applications> → **New Application** → onglet **Bot** → récupérer le token.
 2. Aucun privileged intent à activer.
-3. **OAuth2 → URL Generator** : scope `bot`, permissions `View Channel`, `Send Messages`, `Embed Links`.
-4. Inviter le bot avec l'URL générée, puis copier les IDs de channel (mode développeur Discord → clic droit → *Copier l'identifiant*).
+3. **OAuth2 → URL Generator** : scope `bot`, permissions `View Channel`, `Send Messages`, `Embed Links`, `Read Message History`.
+4. Créer le salon **#warehouse-likés**. Dans #warehouse et #warehouse-likés, le bot a besoin de `View Channel`, `Send Messages`, `Embed Links` et `Read Message History` (pour copier la carte d'origine). Lien d'invitation avec ces permissions : `https://discord.com/oauth2/authorize?client_id=<ID_APPLICATION>&scope=bot&permissions=84992`.
+5. Inviter le bot avec l'URL générée, puis copier les IDs de channel (mode développeur Discord → clic droit → *Copier l'identifiant*).
 
 ## Configuration
 
@@ -28,6 +35,7 @@ Copier `.env.example` en `.env` et le remplir.
 |---|---|---|---|
 | `DISCORD_TOKEN` | oui | — | Token du bot |
 | `EVENTS_CHANNEL_ID` | oui | — | Channel où poster les events |
+| `LIKED_CHANNEL_ID` | oui | — | Salon #warehouse-likés |
 | `ALERT_CHANNEL_ID` | non | = `EVENTS_CHANNEL_ID` | Channel des alertes |
 | `CHECK_CRON` | non | `0 */6 * * *` | Fréquence |
 | `EXCLUDED_TYPES` | non | *(vide)* | Types à ne pas poster, séparés par des virgules (ex. `Boum,Atelier Actives`) |
