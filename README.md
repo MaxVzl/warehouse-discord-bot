@@ -9,7 +9,9 @@ Spec : [`docs/specs/2026-12-01-bot-discord-warehouse-design.md`](docs/specs/2026
 - Toutes les 6 h (et une fois au démarrage), le bot lit `/event`, repère les slugs inconnus, lit leur page (JSON-LD `Event` + quelques éléments HTML) et poste un embed par event, dans l'ordre chronologique.
 - **Premier lancement** : les events déjà en ligne sont enregistrés sans être postés. Pour les poster quand même : `POST_EXISTING_ON_FIRST_RUN=true` ou `node dist/index.js --post-existing`.
 - Les events passés et les types listés dans `EXCLUDED_TYPES` sont enregistrés sans post.
-- Après **2 cycles en échec consécutifs** (site injoignable, 0 event, parsing cassé), une alerte part dans `ALERT_CHANNEL_ID`. Un message « ✅ scraping OK » suit au retour à la normale.
+- Le seed est terminé quand une passe complète a abouti : un redémarrage en plein seed le reprend en silence.
+- Une page event qui reste illisible 3 cycles de suite est abandonnée, avec un message dans le channel d'alerte.
+- Après **2 cycles en échec consécutifs** (site injoignable, 0 event, parsing cassé, aucun post Discord accepté), une alerte part dans `ALERT_CHANNEL_ID`. Un message « ✅ scraping OK » suit au retour à la normale.
 
 ## Setup Discord (une fois)
 
@@ -55,4 +57,10 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-La base SQLite est dans `./data`, montée en volume : elle survit aux redéploiements. Le conteneur redémarre tout seul (`restart: unless-stopped`) et s'arrête proprement sur SIGTERM.
+La base SQLite est dans le volume Docker nommé `bot-data` : elle survit aux redéploiements (`docker compose down -v` la supprime, et le prochain lancement refait un seed silencieux). Le conteneur redémarre tout seul (`restart: unless-stopped`) et s'arrête proprement sur SIGTERM.
+
+Inspecter la base :
+
+```bash
+docker compose cp bot:/app/data/bot.db ./bot.db && sqlite3 ./bot.db "select slug, posted_at from events order by first_seen_at desc limit 10"
+```

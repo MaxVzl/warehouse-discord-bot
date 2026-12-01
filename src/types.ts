@@ -1,3 +1,7 @@
+export const BASE_URL = 'https://www.warehouse-nantes.fr';
+
+export const eventUrl = (slug: string) => `${BASE_URL}/event/${slug}`;
+
 export type WarehouseEvent = {
   slug: string; // identifiant unique
   url: string; // https://www.warehouse-nantes.fr/event/<slug>

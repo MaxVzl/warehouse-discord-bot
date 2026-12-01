@@ -6,4 +6,9 @@ services:
     environment:
       DB_PATH: /app/data/bot.db
     volumes:
-      - ./data:/app/data
+      # Volume nommé : il hérite des droits de /app/data dans l'image (utilisateur node).
+      # Un bind mount ./data serait créé en root sur un hôte Linux et SQLite ne pourrait pas écrire.
+      - bot-data:/app/data
+
+volumes:
+  bot-data:

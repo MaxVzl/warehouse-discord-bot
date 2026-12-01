@@ -1,7 +1,7 @@
-import type { WarehouseEvent } from '../types.js';
+import { BASE_URL, type WarehouseEvent } from '../types.js';
 import type { Fetcher } from './fetch.js';
 import { parseEventList } from './parse-list.js';
-import { BASE_URL, parseEventPage } from './parse-event.js';
+import { parseEventPage } from './parse-event.js';
 
 export type EventSource = {
   listSlugs(): Promise<string[]>;

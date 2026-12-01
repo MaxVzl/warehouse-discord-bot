@@ -54,7 +54,33 @@ describe('events repo', () => {
     db1.close();
     const db2 = openDb(path);
     expect(createEventsRepo(db2).isKnown('trip-to-core')).toBe(true);
-    expect(db2.pragma('user_version', { simple: true })).toBe(1);
+    expect(db2.pragma('user_version', { simple: true })).toBe(2);
     db2.close();
+  });
+
+  it('mémorise la fin du seed (persistant)', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'wh-')), 'bot.db');
+    const db1 = openDb(path);
+    const repo1 = createEventsRepo(db1);
+    expect(repo1.isSeedDone()).toBe(false);
+    repo1.markSeedDone();
+    expect(repo1.isSeedDone()).toBe(true);
+    db1.close();
+    const db2 = openDb(path);
+    expect(createEventsRepo(db2).isSeedDone()).toBe(true);
+    db2.close();
+  });
+
+  it('markUnparsable enregistre un placeholder connu', () => {
+    const db = openDb(':memory:');
+    const repo = createEventsRepo(db);
+    repo.markUnparsable('cassé', { seeded: true });
+    expect(repo.isKnown('cassé')).toBe(true);
+    expect(row(db, 'cassé')).toMatchObject({
+      title: 'cassé',
+      url: 'https://www.warehouse-nantes.fr/event/cassé',
+      seeded: 1,
+      discord_message_id: null,
+    });
   });
 });

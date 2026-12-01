@@ -1,7 +1,5 @@
 import * as cheerio from 'cheerio';
-import type { WarehouseEvent } from '../types.js';
-
-export const BASE_URL = 'https://www.warehouse-nantes.fr';
+import { eventUrl, type WarehouseEvent } from '../types.js';
 
 export class ParseError extends Error {
   override name = 'ParseError';
@@ -37,7 +35,7 @@ export function parseEventPage(html: string, slug: string): WarehouseEvent {
 
   return {
     slug,
-    url: `${BASE_URL}/event/${slug}`,
+    url: eventUrl(slug),
     title,
     startsAt,
     endsAt: parseDate(ld.endDate),
@@ -47,7 +45,7 @@ export function parseEventPage(html: string, slug: string): WarehouseEvent {
     minPrice: minPositivePrice(ld.offers),
     description:
       decodeEntities(asString(ld.description)) ?? asString($('meta[property="og:description"]').attr('content')),
-    imageUrl: asString(ld.image) ?? asString($('meta[property="og:image"]').attr('content')),
+    imageUrl: asString($('meta[property="og:image"]').attr('content')) ?? asString(ld.image),
   };
 }
 

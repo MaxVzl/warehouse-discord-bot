@@ -17,6 +17,10 @@ const MIGRATIONS = [
     first_seen_at      TEXT NOT NULL,
     posted_at          TEXT
   )`,
+  `CREATE TABLE meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )`,
 ];
 
 export function openDb(path: string): Db {

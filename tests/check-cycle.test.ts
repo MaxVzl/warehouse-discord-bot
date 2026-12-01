@@ -204,4 +204,53 @@ describe('check cycle', () => {
     expect(await first).toMatchObject({ status: 'ok', posted: 1 });
     expect(t.posted).toEqual(['a']);
   });
+
+  it('seed interrompu : le lancement suivant reste silencieux', async () => {
+    const t = setup([future('a', 5), future('b', 6), future('c', 7)]);
+    t.repo.markSeen(future('a', 5), { seeded: true }); // seed coupé après 1 event
+    expect(await t.cycle.run()).toMatchObject({ status: 'ok', posted: 0, seeded: 2 });
+    expect(t.posted).toEqual([]);
+    t.state.events.push(future('d', 8));
+    expect(await t.cycle.run()).toMatchObject({ status: 'ok', posted: 1 });
+    expect(t.posted).toEqual(['d']);
+  });
+
+  it('seed avec un parsing en échec : le slug n’est jamais posté ensuite', async () => {
+    const t = setup([future('a', 5), future('b', 6)]);
+    t.state.broken.add('b');
+    expect(await t.cycle.run()).toMatchObject({ status: 'ok', posted: 0 });
+    t.state.broken.clear();
+    expect(await t.cycle.run()).toMatchObject({ status: 'ok', posted: 0 });
+    expect(t.posted).toEqual([]);
+  });
+
+  it('un event illisible 3 fois est abandonné avec un message unique, sans faire clignoter l’alerte', async () => {
+    const t = setup([future('a', 5)]);
+    await t.cycle.run();
+    t.state.events.push(future('ko', 6));
+    t.state.broken.add('ko');
+    await t.cycle.run();
+    await t.cycle.run();
+    expect(t.alerts).toHaveLength(1); // alerte au 2e échec
+    await t.cycle.run(); // 3e échec → abandon
+    expect(t.repo.isKnown('ko')).toBe(true);
+    expect(t.alerts.filter((a) => a.includes('ko'))).toHaveLength(1);
+    t.state.events.push(future('new', 9));
+    await t.cycle.run();
+    await t.cycle.run();
+    await t.cycle.run();
+    expect(t.posted).toEqual(['new']);
+    expect(t.alerts.filter((a) => a.startsWith('⚠️ Scraping'))).toHaveLength(1);
+  });
+
+  it('tous les posts Discord en échec → cycle en échec, alerte au 2e', async () => {
+    const t = setup([future('a', 5)]);
+    await t.cycle.run();
+    t.state.events.push(future('b', 6));
+    t.failingPosts.add('b');
+    expect(await t.cycle.run()).toEqual({ status: 'failed', reason: expect.stringMatching(/post Discord.*Discord 500/) });
+    await t.cycle.run();
+    expect(t.alerts).toHaveLength(1);
+    expect(t.alerts[0]).toMatch(/post Discord/);
+  });
 });

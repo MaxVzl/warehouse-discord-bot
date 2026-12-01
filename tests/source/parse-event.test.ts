@@ -32,7 +32,7 @@ describe('parseEventPage', () => {
     });
     expect(ev.startsAt.toISOString()).toBe('2026-12-03T22:59:00.000Z');
     expect(ev.endsAt?.toISOString()).toBe('2026-12-04T04:30:00.000Z'); // fin le lendemain
-    expect(ev.imageUrl).toMatch(/^https:\/\/.*\.webp$/);
+    expect(ev.imageUrl).toMatch(/\/event_social_cover\/.*\.webp$/); // og:image, pas la miniature JSON-LD
     expect(ev.description).toContain('Room 2');
   });
 
@@ -98,5 +98,13 @@ describe('parseEventPage', () => {
 
   it('lève ParseError sur un JSON-LD malformé', () => {
     expect(() => parseEventPage('<script type="application/ld+json">{oops</script>', 's')).toThrow(ParseError);
+  });
+
+  it('préfère og:image à l’image JSON-LD (spec §6)', () => {
+    const html = page({ image: 'https://x/mini.webp' }).replace(
+      '</head>',
+      '<meta property="og:image" content="https://x/cover.webp"></head>',
+    );
+    expect(parseEventPage(html, 's').imageUrl).toBe('https://x/cover.webp');
   });
 });
