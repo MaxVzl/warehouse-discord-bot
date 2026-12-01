@@ -10,6 +10,8 @@ export type EventsRepo = {
   markUnparsable(slug: string, opts: { seeded: boolean }): void;
   isSeedDone(): boolean;
   markSeedDone(): void;
+  hasMeta(key: string): boolean;
+  setMeta(key: string): void;
   /** Event dont un des messages (#warehouse ou #warehouse-likés) a cet id. */
   findSlugByMessageId(messageId: string): string | null;
   getPosted(slug: string): PostedEvent | null;
@@ -109,6 +111,8 @@ export function createEventsRepo(db: Db): EventsRepo {
       ),
     isSeedDone: () => getMeta.get(SEED_DONE) !== undefined,
     markSeedDone: () => void setMeta.run(SEED_DONE, new Date().toISOString()),
+    hasMeta: (key) => getMeta.get(key) !== undefined,
+    setMeta: (key) => void setMeta.run(key, new Date().toISOString()),
     findSlugByMessageId: (messageId) => (byMessageId.get({ id: messageId }) as string | undefined) ?? null,
     getPosted: (slug) => {
       const row = bySlugPosted.get(slug) as PostedRow | undefined;
