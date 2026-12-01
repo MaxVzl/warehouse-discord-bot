@@ -14,6 +14,7 @@ function fakePort() {
   const events = new Map<string, LikeView>();
   const liked = new Map<string, { source: string; view: LikeView }>();
   const failPostFor = new Set<string>();
+  const failDelete = { on: false };
   let nextId = 100;
   const calls: string[] = [];
   const port: LikesPort = {
@@ -36,6 +37,7 @@ function fakePort() {
     },
     async deleteCard(messageId) {
       calls.push(`delete:${messageId}`);
+      if (failDelete.on) throw new Error('Missing Permissions');
       liked.delete(messageId);
     },
   };
@@ -44,7 +46,7 @@ function fakePort() {
     [...liked.entries()]
       .sort(([a], [b]) => Number(a) - Number(b))
       .map(([, card]) => `${card.source} ${card.view.count}`);
-  return { port, events, liked, failPostFor, calls, likedChannel };
+  return { port, events, liked, failPostFor, failDelete, calls, likedChannel };
 }
 
 function setup(now = () => NOW) {
@@ -176,5 +178,51 @@ describe('likes service', () => {
     t.calls.length = 0;
     await t.service.backfill();
     expect(t.calls).toEqual([]);
+  });
+
+  it('un event dont la carte ne peut pas être postée ne fait pas reposter les suivantes à chaque clic', async () => {
+    const t = setup();
+    t.post('a', 5);
+    t.post('b', 6);
+    t.post('c', 7);
+    await t.service.toggle('src-a', 'u1', 'Max');
+    await t.service.toggle('src-c', 'u1', 'Max');
+    t.failPostFor.add('src-b');
+    await t.service.toggle('src-b', 'u1', 'Max'); // b ne peut pas être postée
+    t.calls.length = 0;
+    await t.service.toggle('src-a', 'u2', 'Léa');
+    await t.service.toggle('src-c', 'u2', 'Léa');
+    expect(t.calls.filter((c) => c.startsWith('delete') || c.startsWith('post'))).toEqual([]);
+    expect(t.likedChannel()).toEqual(['src-a 2', 'src-c 2']);
+  });
+
+  it('un event non postable est retenté au cycle suivant', async () => {
+    const t = setup();
+    t.post('a', 5);
+    t.failPostFor.add('src-a');
+    await t.service.toggle('src-a', 'u1', 'Max');
+    expect(t.likedChannel()).toEqual([]);
+    t.failPostFor.clear();
+    await t.service.afterCycle();
+    expect(t.likedChannel()).toEqual(['src-a 1']);
+  });
+
+  it('le message cliqué est mis à jour avant le réordonnancement de #warehouse-likés', async () => {
+    const t = setup();
+    t.post('late', 20);
+    t.post('early', 10);
+    await t.service.toggle('src-late', 'u1', 'Max');
+    t.calls.length = 0;
+    await t.service.toggle('src-early', 'u1', 'Max');
+    expect(t.calls[0]).toBe('edit:events:src-early');
+  });
+
+  it('une suppression de carte en échec n’empêche pas la mise à jour du bouton', async () => {
+    const t = setup();
+    t.post('a', 5);
+    await t.service.toggle('src-a', 'u1', 'Max');
+    t.failDelete.on = true;
+    await t.service.toggle('src-a', 'u1', 'Max'); // unlike → suppression en échec
+    expect(t.events.get('src-a')).toEqual({ content: '', count: 0, closed: false });
   });
 });

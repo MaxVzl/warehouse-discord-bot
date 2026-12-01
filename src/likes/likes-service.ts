@@ -36,6 +36,10 @@ export function createLikesService(deps: {
   const isPast = (ev: PostedEvent) => (ev.endsAt ?? ev.startsAt) < now();
   const viewOf = (ev: PostedEvent, closed = ev.likesClosed) => renderLikeView(likes.likers(ev.slug), closed);
 
+  // Events dont la carte n'a pas pu être postée : écartés jusqu'au prochain cycle,
+  // sinon chaque synchro supprimerait et reposterait toutes les cartes qui les suivent
+  const unpostable = new Set<string>();
+
   // Toutes les écritures Discord passent par cette file : jamais deux synchros entremêlées
   let tail: Promise<void> = Promise.resolve();
   function enqueue(task: string, fn: () => Promise<void>): Promise<void> {
@@ -47,7 +51,9 @@ export function createLikesService(deps: {
   /** Remet #warehouse-likés en accord avec la base. Renvoie les slugs dont la carte vient d'être postée. */
   async function sync(): Promise<Set<string>> {
     const posted = events.listPosted();
-    const desired = posted.filter((ev) => !ev.likesClosed && !isPast(ev) && likes.count(ev.slug) > 0);
+    const desired = posted.filter(
+      (ev) => !ev.likesClosed && !isPast(ev) && !unpostable.has(ev.slug) && likes.count(ev.slug) > 0,
+    );
     const current = posted
       .filter((ev): ev is PostedEvent & { likedMessageId: string } => ev.likedMessageId !== null)
       .sort((a, b) => (BigInt(a.likedMessageId) < BigInt(b.likedMessageId) ? -1 : 1))
@@ -55,8 +61,12 @@ export function createLikesService(deps: {
 
     const plan = planLikedChannel(current, desired.map((ev) => ev.slug));
     for (const card of plan.remove) {
-      await port.deleteCard(card.messageId);
-      events.setLikedMessageId(card.slug, null);
+      try {
+        await port.deleteCard(card.messageId);
+        events.setLikedMessageId(card.slug, null);
+      } catch (error) {
+        logger.error({ slug: card.slug, err: errorMessage(error) }, 'likes : carte impossible à supprimer');
+      }
     }
     const justPosted = new Set<string>();
     for (const slug of plan.post) {
@@ -65,18 +75,21 @@ export function createLikesService(deps: {
         events.setLikedMessageId(slug, await port.postCard(ev.messageId, viewOf(ev)));
         justPosted.add(slug);
       } catch (error) {
-        logger.error({ slug, err: errorMessage(error) }, 'likes : carte impossible à poster');
+        unpostable.add(slug);
+        logger.error({ slug, err: errorMessage(error) }, 'likes : carte impossible à poster, retentée au prochain cycle');
       }
     }
     return justPosted;
   }
 
   async function refresh(slug: string): Promise<void> {
+    // Le message cliqué d'abord : le réordonnancement de #warehouse-likés peut prendre du temps
+    const clicked = events.getPosted(slug);
+    if (!clicked) return;
+    await editIgnoringMissing('events', clicked.messageId, viewOf(clicked), slug);
     const justPosted = await sync();
     const ev = events.getPosted(slug);
-    if (!ev) return;
-    await editIgnoringMissing('events', ev.messageId, viewOf(ev), slug);
-    if (ev.likedMessageId && !justPosted.has(slug)) {
+    if (ev?.likedMessageId && !justPosted.has(slug)) {
       try {
         await port.editLikes('liked', ev.likedMessageId, viewOf(ev));
       } catch (error) {
@@ -111,6 +124,7 @@ export function createLikesService(deps: {
 
     afterCycle: () =>
       enqueue('afterCycle', async () => {
+        unpostable.clear();
         for (const ev of events.listPosted()) {
           if (ev.likesClosed || !isPast(ev)) continue;
           await editIgnoringMissing('events', ev.messageId, viewOf(ev, true), ev.slug);
